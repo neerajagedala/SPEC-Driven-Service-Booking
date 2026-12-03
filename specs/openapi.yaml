@@ -1,0 +1,156 @@
+openapi: 3.0.3
+info:
+  title: Service Booking Platform API
+  version: 0.1.0
+paths:
+  /api/bookings:
+    post:
+      summary: Create a booking request
+      tags: [Bookings]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateBookingRequest'
+      responses:
+        '201':
+          description: Booking request created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingResponse'
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/BusinessRule' }
+  /api/bookings/{id}/approve:
+    put:
+      summary: Approve a booking request
+      description: Admin changes a REQUESTED booking to CONFIRMED (SPEC-003).
+      tags: [Bookings]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The booking id
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: Booking approved. The status is now CONFIRMED.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingResponse'
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: Booking not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                status: 404
+                code: NOT_FOUND
+                message: "Booking not found"
+        '409':
+          description: The booking cannot be approved in its current state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                notRequested:
+                  summary: Status is not REQUESTED
+                  value:
+                    status: 409
+                    code: CONFLICT
+                    message: "Only requested bookings can be approved"
+                changedByOther:
+                  summary: Someone changed the booking at the same moment
+                  value:
+                    status: 409
+                    code: CONFLICT
+                    message: "This booking was just changed by someone else. Please refresh."
+        '422':
+          description: A business rule refuses the approval
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                status: 422
+                code: BUSINESS_RULE
+                message: "This booking's start time has passed. Please cancel it"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    CreateBookingRequest:
+      type: object
+      required: [serviceId, startDateTime, address]
+      properties:
+        serviceId:     { type: integer, format: int64 }
+        startDateTime: { type: string, format: date-time }
+        address:       { type: string, minLength: 10, maxLength: 250 }
+        details:       { type: string, maxLength: 500 }
+    BookingResponse:
+      type: object
+      properties:
+        id:            { type: integer, format: int64 }
+        serviceName:   { type: string }
+        startTime:     { type: string, format: date-time }
+        endTime:       { type: string, format: date-time }
+        address:       { type: string }
+        details:       { type: string }
+        status:        { type: string, enum: [REQUESTED, CONFIRMED, ASSIGNED, IN_PROGRESS, COMPLETED, CANCELLED] }
+        statusMessage: { type: string }
+    ErrorResponse:
+      type: object
+      properties:
+        timestamp:   { type: string, format: date-time }
+        status:      { type: integer }
+        code:        { type: string }
+        message:     { type: string }
+        fieldErrors:
+          type: array
+          items:
+            type: object
+            properties:
+              field:   { type: string }
+              message: { type: string }
+  responses:
+    ValidationError: { description: Invalid fields, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+    Unauthenticated:
+      description: Not logged in
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            status: 401
+            code: UNAUTHENTICATED
+            message: "Please log in"
+    Forbidden:
+      description: The role is not allowed to do this
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            status: 403
+            code: FORBIDDEN
+            message: "You do not have permission to do this"
+    Conflict:        { description: Status or clash conflict, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+    BusinessRule:    { description: Business rule refused the action, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
