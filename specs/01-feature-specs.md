@@ -254,6 +254,8 @@ Admin creating a booking for a phone customer (see Gaps, Section 14), recurring 
 - BR-2: A booking whose start time has already passed cannot be approved.
 - BR-3: Approving does not assign a worker. Assigning is a separate step (SPEC-004).
 - BR-4: To reject a request, the Admin cancels it with a reason (SPEC-007, SD-2).
+- BR-5: When several checks fail at the same time, the system reports the first failure in this order:
+    login and role, booking not found, booking status, start time passed.
 
 ### Errors
 | Situation | Result | Message |
@@ -296,6 +298,9 @@ The booking is CONFIRMED (first assignment) or ASSIGNED (change of worker).
 - BR-7: A booking that has started (status IN_PROGRESS) cannot change worker.
 - BR-8: A booking whose start time has passed cannot be assigned.
 - BR-9: When the worker is changed, the old worker no longer sees the job and the new worker sees it.
+- BR-10: When several checks fail at the same time, the system reports the first failure in this order:
+    login and role, missing worker id, booking not found, booking status, start time passed,
+    worker invalid, worker skill, worker already assigned, overlap.
 
 ### Inputs
 | Field | Required | Rule | Error message |
